@@ -20,7 +20,7 @@
             <MenuItem Header="_File">
                 <MenuItem Header="Start on boot" ToggleType="CheckBox" IsChecked="{Binding StartOnBoot}" />
                 <MenuItem Header="Close / minimize to tray" ToggleType="CheckBox" IsChecked="{Binding CloseToTray}" />
-                <MenuItem Header="Require Squad running before joining" ToggleType="CheckBox" IsChecked="{Binding RequireSquadRunning}" />
+                <MenuItem Header="Auto-start Squad if it isn't running" ToggleType="CheckBox" IsChecked="{Binding AutoStartSquad}" />
                 <Separator />
                 <MenuItem Header="Open settings folder…" Click="OnOpenSettingsFolder" />
                 <Separator />
@@ -97,7 +97,7 @@
 
                     <TextBlock Classes="muted" FontSize="11" HorizontalAlignment="Center" TextAlignment="Center"
                                TextWrapping="Wrap"
-                               Text="Start Squad and wait at the main menu before joining — opening the link cold will fail." />
+                               Text="If Squad isn't running, Join starts it and waits for the main menu before joining." />
                 </StackPanel>
 
                 <!-- Scheduler card -->

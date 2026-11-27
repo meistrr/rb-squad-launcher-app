@@ -44,12 +44,12 @@ public sealed class AppSettings
     public bool CloseToTray { get; set; } = true;
 
     /// <summary>
-    /// When true (default), the app only joins when Squad is already running (opening the
-    /// link otherwise cold-launches Squad and the join fails). Manual Join warns instead of
-    /// opening; a scheduled auto-join waits until Squad is running. Turn off if detection
-    /// misbehaves (e.g. some Linux/Proton setups).
+    /// When true (default), if Squad isn't already running a join first launches it via
+    /// Steam and waits for the main menu before opening the join link (opening the link
+    /// cold-launches Squad and the join fails). When false, a join while Squad isn't
+    /// running is refused with a warning instead. Applies to manual Join and auto-joins.
     /// </summary>
-    public bool RequireSquadRunning { get; set; } = true;
+    public bool AutoStartSquad { get; set; } = true;
 
     public AppSettings Clone() => new()
     {
@@ -62,6 +62,6 @@ public sealed class AppSettings
         OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
-        RequireSquadRunning = RequireSquadRunning,
+        AutoStartSquad = AutoStartSquad,
     };
 }

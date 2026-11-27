@@ -21,10 +21,10 @@
             <TextBlock Text="Before you join" Classes="section" FontSize="13" Margin="0,8,0,0" />
             <StackPanel Spacing="6">
                 <TextBlock Foreground="{StaticResource RbForegroundBrush}" TextWrapping="Wrap"
-                           Text="• Important: start Squad first and wait at the main menu, THEN join. If the link cold-launches Squad, the game joins the party before it finishes loading and never reaches the server." />
+                           Text="• Join needs Squad at the main menu. If the joinlobby link cold-launches Squad, the game joins the party before it finishes loading and never reaches the server." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="• So with 'Auto-start Squad if it isn't running' on (File menu, default), Join (and a scheduled auto-join) first launches Squad via Steam, waits until it reaches the main menu by reading SquadGame.log, then opens the join link. Turn it off and Join instead warns when Squad isn't running." />
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="• Steam must be running too." />
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="• The RB bridge service must be reachable at the Bridge URL in settings (default http://127.0.0.1:3000)." />
-                <TextBlock Classes="muted" TextWrapping="Wrap" Text="• The app checks whether Squad is running. With 'Require Squad running before joining' on (File menu), Join warns if Squad isn't up and a scheduled auto-join waits until it is." />
             </StackPanel>
 
             <TextBlock Text="Join now" Classes="section" FontSize="13" Margin="0,8,0,0" />

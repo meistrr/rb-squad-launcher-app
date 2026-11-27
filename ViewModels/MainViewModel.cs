@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -20,6 +21,7 @@ public partial class MainViewModel : ViewModelBase
     private bool _loading;
 
     private readonly DispatcherTimer _timer;
+    private CancellationTokenSource? _joinCts;
 
     // Scheduler state
     private DateOnly? _lastFiredDate;
@@ -54,7 +56,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial bool OverrideSeedAndJoin { get; set; } = true;
     [ObservableProperty] public partial bool StartOnBoot { get; set; }
     [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
-    [ObservableProperty] public partial bool RequireSquadRunning { get; set; } = true;
+    [ObservableProperty] public partial bool AutoStartSquad { get; set; } = true;
 
     [ObservableProperty] public partial bool Monday { get; set; }
     [ObservableProperty] public partial bool Tuesday { get; set; }
@@ -102,7 +104,7 @@ public partial class MainViewModel : ViewModelBase
         LiveThreshold = s.LiveThreshold;
         OverrideSeedAndJoin = s.OverrideSeedAndJoin;
         CloseToTray = s.CloseToTray;
-        RequireSquadRunning = s.RequireSquadRunning;
+        AutoStartSquad = s.AutoStartSquad;
         StartOnBoot = AutoStart.IsSupported ? AutoStart.IsEnabled() : s.StartOnBoot;
 
         if (TimeSpan.TryParseExact(s.JoinTime, "hh\\:mm", CultureInfo.InvariantCulture, out var t))
@@ -141,14 +143,14 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case nameof(OverrideSeedAndJoin):
             case nameof(CloseToTray):
-            case nameof(RequireSquadRunning):
+            case nameof(AutoStartSquad):
             case nameof(JoinTime):
             case nameof(Monday): case nameof(Tuesday): case nameof(Wednesday):
             case nameof(Thursday): case nameof(Friday): case nameof(Saturday): case nameof(Sunday):
                 Persist();
                 break;
             case nameof(Armed):
-                if (!Armed) { _pendingJoin = false; }
+                if (!Armed) { _pendingJoin = false; _joinCts?.Cancel(); }
                 Persist();
                 break;
         }
@@ -165,7 +167,7 @@ public partial class MainViewModel : ViewModelBase
         OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
-        RequireSquadRunning = RequireSquadRunning,
+        AutoStartSquad = AutoStartSquad,
     };
 
     private void Persist()
@@ -199,20 +201,46 @@ public partial class MainViewModel : ViewModelBase
     private async Task DoJoinAsync(bool manual)
     {
         if (IsBusy) return;
-
-        RefreshSquad();
-        if (manual && RequireSquadRunning && !SquadRunning)
-        {
-            // Opening the link now would cold-launch Squad and the join would fail.
-            SetActivity("Squad isn't running. Start Squad and wait at the main menu, then press Join.", BadBrush);
-            return;
-        }
-
         IsBusy = true;
-        SetActivity(manual ? "Requesting join link…" : "Auto-join: requesting join link…", Brushes.Gray);
+        _joinCts = new CancellationTokenSource();
+        var ct = _joinCts.Token;
         try
         {
-            var result = await _bridge.JoinAsync();
+            RefreshSquad();
+
+            // If Squad isn't up, either start it and wait for the menu, or refuse.
+            if (!SquadRunning)
+            {
+                if (!AutoStartSquad)
+                {
+                    SetActivity("Squad isn't running. Start it and wait at the main menu, then press Join.", BadBrush);
+                    return;
+                }
+
+                SetActivity("Squad isn't running — launching it via Steam…", GoldBrush);
+                var baseline = SquadLauncher.CurrentLogLength();
+                SquadLauncher.Launch();
+
+                var wait = await SquadLauncher.WaitForMainMenuAsync(
+                    baseline,
+                    TimeSpan.FromMinutes(3),
+                    elapsed => SetActivity($"Waiting for Squad to reach the main menu… ({elapsed:mm\\:ss})", GoldBrush),
+                    ct);
+
+                RefreshSquad();
+
+                if (wait == SquadWaitResult.Canceled) { SetActivity("Join canceled.", Brushes.Gray); return; }
+                if (wait == SquadWaitResult.TimedOut)
+                {
+                    SetActivity("Timed out waiting for Squad to load. Once it's at the menu, press Join.", BadBrush);
+                    return;
+                }
+                SetActivity("Squad is ready — joining…", GoodBrush);
+            }
+
+            // Squad is running / ready: fetch the link and open it.
+            SetActivity(manual ? "Requesting join link…" : "Auto-join: requesting join link…", Brushes.Gray);
+            var result = await _bridge.JoinAsync(ct);
             if (result.Server != null) ApplyServerInfo(result.Server);
 
             if (string.IsNullOrWhiteSpace(result.Url))
@@ -220,6 +248,10 @@ public partial class MainViewModel : ViewModelBase
 
             LinkLauncher.Open(result.Url!);
             SetActivity($"Opened join link — Squad should now be joining {ServerName}.", GoodBrush);
+        }
+        catch (OperationCanceledException)
+        {
+            SetActivity("Join canceled.", Brushes.Gray);
         }
         catch (BridgeException ex)
         {
@@ -232,6 +264,8 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             IsBusy = false;
+            _joinCts?.Dispose();
+            _joinCts = null;
         }
     }
 
@@ -383,10 +417,13 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Whether an auto-join may fire right now.</summary>
+    /// <summary>
+    /// Whether an auto-join may fire now. If Squad isn't running but auto-start is on, the
+    /// join sequence itself will launch Squad and wait, so that counts as "can fire".
+    /// </summary>
     private bool ConditionsMet()
     {
-        var squadOk = !RequireSquadRunning || SquadRunning;
+        var squadOk = SquadRunning || AutoStartSquad;
         var liveOk = OverrideSeedAndJoin || IsLiveNow;
         return squadOk && liveOk;
     }
@@ -395,7 +432,7 @@ public partial class MainViewModel : ViewModelBase
     private string PendingReason()
     {
         var reasons = new List<string>();
-        if (RequireSquadRunning && !SquadRunning) reasons.Add("start Squad and wait at the main menu");
+        if (!SquadRunning && !AutoStartSquad) reasons.Add("start Squad and wait at the main menu");
         if (!OverrideSeedAndJoin && !IsLiveNow) reasons.Add("server to go live");
         return reasons.Count > 0 ? string.Join(" + ", reasons) : "ready";
     }

@@ -203,7 +203,8 @@ public partial class MainViewModel : ViewModelBase
     // ---- Join + status --------------------------------------------------------------
 
     private const int MaxJoinAttempts = 2; // the first try + one reboot-and-retry
-    private static readonly TimeSpan VerifyTimeout = TimeSpan.FromSeconds(75);
+    // Bias long: rebooting a genuinely-slow-but-successful join is worse than a slower retry.
+    private static readonly TimeSpan VerifyTimeout = TimeSpan.FromSeconds(120);
 
     private async Task DoJoinAsync(bool manual)
     {

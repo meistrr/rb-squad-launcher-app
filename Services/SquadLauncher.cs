@@ -38,20 +38,20 @@ public static class SquadLauncher
         "Load map complete /Game/Maps/EntryMap",
     };
 
-    // A newly-appended line with any of these means the player reached a server.
-    private static readonly string[] JoinSuccessMarkers =
-    {
-        "Join succeeded",
-        "Welcomed by server",
-    };
+    // "Welcomed by server" is logged exactly when the client connects to a server
+    // (confirmed against real Squad logs).
+    private const string WelcomeMarker = "Welcomed by server";
 
-    // A newly-appended line with any of these means the join failed.
-    private static readonly string[] JoinFailureMarkers =
+    // Real playable map paths contain this; the menu (EntryMap) and the between-maps
+    // loading screen (TransitionMap) do not — so it cleanly means "reached a server map".
+    private const string GameplayToken = "/Gameplay_Layers/";
+
+    // Lines that represent a map actually loading (vs. a mention of a map path).
+    private static readonly string[] MapLoadTokens =
     {
-        "NetworkFailure",
-        "TravelFailure",
-        "PendingConnectionFailure",
-        "Join failed",
+        "Bringing World",
+        "LoadMap:",
+        "Load map complete",
     };
 
     /// <summary>Launch Squad normally through Steam (not the joinlobby link).</summary>
@@ -88,24 +88,35 @@ public static class SquadLauncher
         if (path == null) return true;
         try
         {
+            // Scan the whole log (streaming) for the most recent definitive map load.
+            // A long match's map-load line can be far from the tail, so we don't shortcut.
+            bool? inGame = null;
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var start = Math.Max(0, fs.Length - 65536);
-            fs.Seek(start, SeekOrigin.Begin);
             using var sr = new StreamReader(fs);
-            var text = sr.ReadToEnd();
-
-            bool? lastWasMenu = null;
-            foreach (var line in text.Split('\n'))
+            string? line;
+            while ((line = sr.ReadLine()) != null)
             {
-                if (line.Contains("LoadMap:", StringComparison.Ordinal) ||
-                    line.Contains("Bringing World", StringComparison.Ordinal))
-                {
-                    lastWasMenu = line.Contains("EntryMap", StringComparison.Ordinal);
-                }
+                if (!IsMapLoadLine(line)) continue;
+                if (line.Contains(GameplayToken, StringComparison.Ordinal)) inGame = true;
+                else if (line.Contains("EntryMap", StringComparison.Ordinal)) inGame = false;
+                // TransitionMap / other: leave the last definitive state unchanged.
             }
-            return lastWasMenu ?? true;
+            return inGame != true; // "menu" unless the most recent definitive map was gameplay
         }
         catch { return true; }
+    }
+
+    private static bool IsMapLoadLine(string line)
+    {
+        foreach (var t in MapLoadTokens)
+            if (line.Contains(t, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+    private static bool IsJoinSuccessLine(string line)
+    {
+        if (line.Contains(WelcomeMarker, StringComparison.Ordinal)) return true;
+        return line.Contains(GameplayToken, StringComparison.Ordinal) && IsMapLoadLine(line);
     }
 
     /// <summary>Length of the current Squad log, or 0 if it doesn't exist. Capture before launching.</summary>
@@ -250,14 +261,10 @@ public static class SquadLauncher
 
                         foreach (var line in complete.Split('\n'))
                         {
-                            if (ContainsAny(line, JoinFailureMarkers)) return JoinOutcome.Failed;
-                            if (ContainsAny(line, JoinSuccessMarkers)) return JoinOutcome.Joined;
-                            if ((line.Contains("LoadMap:", StringComparison.Ordinal) ||
-                                 line.Contains("Bringing World", StringComparison.Ordinal)) &&
-                                !line.Contains("EntryMap", StringComparison.Ordinal))
-                            {
-                                return JoinOutcome.Joined; // travelled to a real (server) map
-                            }
+                            // Success is "Welcomed by server" or a real gameplay map load.
+                            // No explicit failure markers: if neither appears before the
+                            // timeout the join is treated as failed (the stuck-at-menu case).
+                            if (IsJoinSuccessLine(line)) return JoinOutcome.Joined;
                         }
                     }
                 }
@@ -273,13 +280,6 @@ public static class SquadLauncher
     private static bool ContainsMarker(string text)
     {
         foreach (var m in MenuMarkers)
-            if (text.Contains(m, StringComparison.Ordinal)) return true;
-        return false;
-    }
-
-    private static bool ContainsAny(string text, string[] markers)
-    {
-        foreach (var m in markers)
             if (text.Contains(m, StringComparison.Ordinal)) return true;
         return false;
     }

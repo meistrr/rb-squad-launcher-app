@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace RbSquadLauncher.Services;
 
-public enum SquadWaitResult { Ready, TimedOut, Canceled }
+public enum SquadWaitResult { Ready, Fallback, TimedOut, Canceled }
 
 public enum JoinOutcome { Joined, Failed, Canceled }
 
@@ -38,12 +38,20 @@ public static class SquadLauncher
         "Load map complete /Game/Maps/EntryMap",
     };
 
-    // "Welcomed by server" is logged exactly when the client connects to a server
-    // (confirmed against real Squad logs).
+    // Definitive "the server accepted us" line (fires ~7s after the beacon); the fastest,
+    // cleanest success signal across real confirmed joins.
+    private const string AcceptedMarker = "OnClientConnectionAccepted";
+
+    // Seen while the client is actively negotiating with the server (very likely to succeed).
+    private const string NegotiatingMarker = "SendPendingReservation";
+
+    // Occasionally present on connect; kept only as a backup success signal.
     private const string WelcomeMarker = "Welcomed by server";
 
     // Real playable map paths contain this; the menu (EntryMap) and the between-maps
-    // loading screen (TransitionMap) do not — so it cleanly means "reached a server map".
+    // loading screen (TransitionMap) do not. NOTE: a successful join's "Browse:" line is
+    // "<ip>:27050/Game/Maps/EntryMap" (EntryMap!), so never classify on "not EntryMap" —
+    // only a positive "/Gameplay_Layers/" map load counts, and it arrives ~20-27s later.
     private const string GameplayToken = "/Gameplay_Layers/";
 
     // Lines that represent a map actually loading (vs. a mention of a map path).
@@ -52,6 +60,16 @@ public static class SquadLauncher
         "Bringing World",
         "LoadMap:",
         "Load map complete",
+    };
+
+    // The common failure (cold launch / stuck / stale party) is SILENT — the timeout is the
+    // primary detector. These are the rare explicit ones, plus the stale-party early-abort.
+    private static readonly string[] JoinFailureMarkers =
+    {
+        "Attempting to accept invite to lobby user is already in, ignoring", // stale party
+        "NetworkFailure",
+        "TravelFailure",
+        "PendingConnectionFailure",
     };
 
     /// <summary>Launch Squad normally through Steam (not the joinlobby link).</summary>
@@ -115,8 +133,16 @@ public static class SquadLauncher
 
     private static bool IsJoinSuccessLine(string line)
     {
-        if (line.Contains(WelcomeMarker, StringComparison.Ordinal)) return true;
-        return line.Contains(GameplayToken, StringComparison.Ordinal) && IsMapLoadLine(line);
+        if (line.Contains(AcceptedMarker, StringComparison.Ordinal)) return true;   // definitive, ~7s
+        if (line.Contains(WelcomeMarker, StringComparison.Ordinal)) return true;    // backup
+        return line.Contains(GameplayToken, StringComparison.Ordinal) && IsMapLoadLine(line); // slower backup
+    }
+
+    private static bool IsJoinFailureLine(string line)
+    {
+        foreach (var m in JoinFailureMarkers)
+            if (line.Contains(m, StringComparison.Ordinal)) return true;
+        return false;
     }
 
     /// <summary>Length of the current Squad log, or 0 if it doesn't exist. Capture before launching.</summary>
@@ -149,7 +175,7 @@ public static class SquadLauncher
         var deadline = started + timeout;
         var path = FindLogPath();
 
-        // No log available: best-effort fixed delay.
+        // No log available: best-effort fixed delay, then signal a fallback (we couldn't confirm the menu).
         if (path == null)
         {
             while (DateTime.UtcNow - started < NoLogFallback)
@@ -158,7 +184,7 @@ public static class SquadLauncher
                 onProgress(DateTime.UtcNow - started);
                 try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { return SquadWaitResult.Canceled; }
             }
-            return SquadWaitResult.Ready;
+            return SquadWaitResult.Fallback;
         }
 
         long pos = baselineLength;
@@ -212,7 +238,7 @@ public static class SquadLauncher
     public static async Task<JoinOutcome> WaitForJoinOutcomeAsync(
         long baselineLength,
         TimeSpan timeout,
-        Action<TimeSpan> onProgress,
+        Action<TimeSpan, bool> onProgress,
         CancellationToken ct)
     {
         var started = DateTime.UtcNow;
@@ -225,7 +251,7 @@ public static class SquadLauncher
             while (DateTime.UtcNow < deadline)
             {
                 if (ct.IsCancellationRequested) return JoinOutcome.Canceled;
-                onProgress(DateTime.UtcNow - started);
+                onProgress(DateTime.UtcNow - started, false);
                 try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { return JoinOutcome.Canceled; }
             }
             return JoinOutcome.Failed;
@@ -233,6 +259,7 @@ public static class SquadLauncher
 
         long pos = baselineLength;
         var carry = string.Empty;
+        var negotiating = false;
 
         while (true)
         {
@@ -261,18 +288,20 @@ public static class SquadLauncher
 
                         foreach (var line in complete.Split('\n'))
                         {
-                            // Success is "Welcomed by server" or a real gameplay map load.
-                            // No explicit failure markers: if neither appears before the
-                            // timeout the join is treated as failed (the stuck-at-menu case).
+                            if (IsJoinFailureLine(line)) return JoinOutcome.Failed;     // rare explicit / stale party
                             if (IsJoinSuccessLine(line)) return JoinOutcome.Joined;
+                            if (!negotiating && line.Contains(NegotiatingMarker, StringComparison.Ordinal))
+                                negotiating = true; // actively trying — very likely to succeed
                         }
+                        // The usual failure is silent: no success line ever appears, so the
+                        // timeout below is the real failure detector.
                     }
                 }
             }
             catch (OperationCanceledException) { return JoinOutcome.Canceled; }
             catch { /* transient IO; retry */ }
 
-            onProgress(DateTime.UtcNow - started);
+            onProgress(DateTime.UtcNow - started, negotiating);
             try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { return JoinOutcome.Canceled; }
         }
     }

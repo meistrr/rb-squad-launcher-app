@@ -203,8 +203,11 @@ public partial class MainViewModel : ViewModelBase
     // ---- Join + status --------------------------------------------------------------
 
     private const int MaxJoinAttempts = 2; // the first try + one reboot-and-retry
-    // Bias long: rebooting a genuinely-slow-but-successful join is worse than a slower retry.
-    private static readonly TimeSpan VerifyTimeout = TimeSpan.FromSeconds(120);
+    // Success ("OnClientConnectionAccepted") lands within ~30s; 75s leaves ample margin while
+    // keeping failure recovery reasonably quick.
+    private static readonly TimeSpan VerifyTimeout = TimeSpan.FromSeconds(75);
+    // Grace after the menu-wait times out but Squad is up, before opening the link anyway.
+    private static readonly TimeSpan FallbackGrace = TimeSpan.FromSeconds(15);
 
     private async Task DoJoinAsync(bool manual)
     {
@@ -242,13 +245,27 @@ public partial class MainViewModel : ViewModelBase
                     if (wait == SquadWaitResult.Canceled) { SetActivity("Join canceled.", Brushes.Gray); return; }
                     if (wait == SquadWaitResult.TimedOut)
                     {
-                        SetActivity("Timed out waiting for Squad to load. Once it's at the menu, press Join.", BadBrush);
-                        return;
+                        // Couldn't see the menu marker. If Squad is up, proceed anyway after a
+                        // short grace (fallback); otherwise it never started.
+                        if (!SquadRunning)
+                        {
+                            SetActivity("Squad didn't start. Once it's at the main menu, press Join.", BadBrush);
+                            return;
+                        }
+                        SetActivity("Couldn't confirm the menu from the log — waiting a moment, then joining (fallback)…", GoldBrush);
+                        try { await Task.Delay(FallbackGrace, ct); }
+                        catch (OperationCanceledException) { SetActivity("Join canceled.", Brushes.Gray); return; }
+                    }
+                    else if (wait == SquadWaitResult.Fallback)
+                    {
+                        SetActivity("No Squad log found — joining after a short wait (fallback)…", GoldBrush);
                     }
                 }
 
-                // Only verify-and-reboot when starting from the menu — never touch a live game.
+                // Only verify-and-reboot when we started from the menu AND can read the log —
+                // never touch a live game, and never reboot-loop when the log is unavailable.
                 var fromMenu = SquadLauncher.IsAtMainMenu();
+                var canVerify = SquadLauncher.FindLogPath() != null;
 
                 SetActivity(manual ? "Requesting join link…" : "Auto-join: requesting join link…", Brushes.Gray);
                 JoinResult result;
@@ -264,9 +281,9 @@ public partial class MainViewModel : ViewModelBase
                 var verifyBaseline = SquadLauncher.CurrentLogLength();
                 LinkLauncher.Open(result.Url!);
 
-                if (!fromMenu)
+                if (!fromMenu || !canVerify)
                 {
-                    // Already in a game: don't monitor or reboot an active session.
+                    // Already in a game, or no log to verify with: don't monitor or reboot.
                     SetActivity($"Opened join link — Squad should now be joining {ServerName}.", GoodBrush);
                     return;
                 }
@@ -275,7 +292,11 @@ public partial class MainViewModel : ViewModelBase
                 var outcome = await SquadLauncher.WaitForJoinOutcomeAsync(
                     verifyBaseline,
                     VerifyTimeout,
-                    elapsed => SetActivity($"Confirming join… ({elapsed:mm\\:ss})", GoldBrush),
+                    (elapsed, negotiating) => SetActivity(
+                        negotiating
+                            ? $"Negotiating with the server… ({elapsed:mm\\:ss})"
+                            : $"Confirming join… ({elapsed:mm\\:ss})",
+                        GoldBrush),
                     ct);
 
                 if (outcome == JoinOutcome.Canceled) { SetActivity("Join canceled.", Brushes.Gray); return; }

@@ -28,10 +28,11 @@ public sealed class AppSettings
     public int LiveThreshold { get; set; } = 50;
 
     /// <summary>
-    /// When true, an armed auto-join waits until the server is live before joining.
-    /// Default false: join at the scheduled time regardless (the point is to help seed).
+    /// When true (default), an armed auto-join fires at the scheduled time even while the
+    /// server is seeding — the point is to help seed. When false, it waits until the
+    /// server is live before joining.
     /// </summary>
-    public bool OnlyJoinWhenLive { get; set; }
+    public bool OverrideSeedAndJoin { get; set; } = true;
 
     /// <summary>Launch the app automatically when the user logs in.</summary>
     public bool StartOnBoot { get; set; }
@@ -44,7 +45,7 @@ public sealed class AppSettings
         Days = (bool[])Days.Clone(),
         Armed = Armed,
         LiveThreshold = LiveThreshold,
-        OnlyJoinWhenLive = OnlyJoinWhenLive,
+        OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
     };
 }

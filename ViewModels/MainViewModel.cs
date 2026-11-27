@@ -48,7 +48,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial string ApiKey { get; set; } = "";
     [ObservableProperty] public partial TimeSpan JoinTime { get; set; } = new(17, 0, 0);
     [ObservableProperty] public partial int LiveThreshold { get; set; } = 50;
-    [ObservableProperty] public partial bool OnlyJoinWhenLive { get; set; }
+    [ObservableProperty] public partial bool OverrideSeedAndJoin { get; set; } = true;
     [ObservableProperty] public partial bool StartOnBoot { get; set; }
 
     [ObservableProperty] public partial bool Monday { get; set; }
@@ -91,7 +91,7 @@ public partial class MainViewModel : ViewModelBase
         BridgeUrl = s.BridgeUrl;
         ApiKey = s.ApiKey;
         LiveThreshold = s.LiveThreshold;
-        OnlyJoinWhenLive = s.OnlyJoinWhenLive;
+        OverrideSeedAndJoin = s.OverrideSeedAndJoin;
         StartOnBoot = AutoStart.IsSupported ? AutoStart.IsEnabled() : s.StartOnBoot;
 
         if (TimeSpan.TryParseExact(s.JoinTime, "hh\\:mm", CultureInfo.InvariantCulture, out var t))
@@ -128,7 +128,7 @@ public partial class MainViewModel : ViewModelBase
                 ApplyStartOnBoot();
                 Persist();
                 break;
-            case nameof(OnlyJoinWhenLive):
+            case nameof(OverrideSeedAndJoin):
             case nameof(JoinTime):
             case nameof(Monday): case nameof(Tuesday): case nameof(Wednesday):
             case nameof(Thursday): case nameof(Friday): case nameof(Saturday): case nameof(Sunday):
@@ -149,7 +149,7 @@ public partial class MainViewModel : ViewModelBase
         Days = new[] { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday },
         Armed = Armed,
         LiveThreshold = LiveThreshold,
-        OnlyJoinWhenLive = OnlyJoinWhenLive,
+        OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
     };
 
@@ -331,8 +331,9 @@ public partial class MainViewModel : ViewModelBase
         if (now < scheduled) return;                       // not time yet
         if (now - scheduled > CatchUpWindow) return;       // missed the window
 
-        // Time to fire.
-        if (OnlyJoinWhenLive && !IsLiveNow)
+        // Time to fire. By default we override seeding and join now; only wait for
+        // live if the user cleared the override.
+        if (!OverrideSeedAndJoin && !IsLiveNow)
         {
             _waitingForLive = true;
             _waitingSince = now;

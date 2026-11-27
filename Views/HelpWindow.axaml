@@ -34,7 +34,7 @@
 
             <TextBlock Text="Seeding vs live" Classes="section" FontSize="13" Margin="0,8,0,0" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="The status shows SEEDING (a Seed map), LOW POP (below the live threshold) or LIVE. By default auto-join fires at the scheduled time regardless, so you help seed. Tick 'Only auto-join once the server is live' to wait for a full match instead. Set the live threshold in Bridge settings." />
+                       Text="The status shows SEEDING (a Seed map), LOW POP (below the live threshold) or LIVE. 'Override seed and join anyway at scheduled time' is on by default, so auto-join fires at the scheduled time regardless and you help seed. Turn it off to wait until the server is live before joining. Set the live threshold in Bridge settings." />
 
             <TextBlock Text="Start on boot" Classes="section" FontSize="13" Margin="0,8,0,0" />
             <TextBlock Classes="muted" TextWrapping="Wrap"

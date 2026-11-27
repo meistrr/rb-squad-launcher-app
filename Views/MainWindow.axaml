@@ -109,12 +109,12 @@
                                         SelectedTime="{Binding JoinTime}" />
                         </Grid>
 
-                        <CheckBox IsChecked="{Binding OnlyJoinWhenLive}"
+                        <CheckBox IsChecked="{Binding OverrideSeedAndJoin}"
                                   Foreground="{StaticResource RbForegroundBrush}">
                             <TextBlock TextWrapping="Wrap">
-                                <Run Text="Only auto-join once the server is live" />
+                                <Run Text="Override seed and join anyway at scheduled time" />
                                 <LineBreak />
-                                <Run Text="(off = join at the scheduled time to help seed)"
+                                <Run Text="(off = wait until the server is live before joining)"
                                      Foreground="#9a9a98" FontSize="11" />
                             </TextBlock>
                         </CheckBox>

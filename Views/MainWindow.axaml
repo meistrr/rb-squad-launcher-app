@@ -19,6 +19,7 @@
         <Menu DockPanel.Dock="Top" Background="#0e0e12">
             <MenuItem Header="_File">
                 <MenuItem Header="Start on boot" ToggleType="CheckBox" IsChecked="{Binding StartOnBoot}" />
+                <MenuItem Header="Close / minimize to tray" ToggleType="CheckBox" IsChecked="{Binding CloseToTray}" />
                 <Separator />
                 <MenuItem Header="Open settings folder…" Click="OnOpenSettingsFolder" />
                 <Separator />

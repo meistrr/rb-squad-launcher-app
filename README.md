@@ -24,6 +24,9 @@ EOS/Steam internals — that all lives in the bridge.
   tick *Only auto-join once the server is live* to wait for a full match instead.
 - **Start on boot** (File menu) — launch at login so an armed schedule survives
   reboots. Windows uses the per-user `Run` key; Linux uses an XDG autostart entry.
+- **Close / minimize to tray** (File menu, on by default) — closing or minimizing
+  the window hides it to the system tray and the app keeps running, so an armed
+  schedule still fires. The tray menu has Show, Join RB now, Arm/Disarm and Exit.
 - Settings (bridge URL, optional API key, live threshold) persist to
   `settings.json` in the per-user app data folder.
 
@@ -41,18 +44,21 @@ EOS/Steam internals — that all lives in the bridge.
 dotnet run
 ```
 
-## Publish a self-contained build
+## Publish a self-contained single-file build
 
-Windows:
+No .NET install needed on the target machine; the runtime and native libraries
+are bundled into one executable (~95–100 MB).
+
+Windows → `publish/win-x64/RbSquadLauncher.exe`:
 
 ```bash
-dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
 ```
 
-Linux:
+Linux → `publish/linux-x64/RbSquadLauncher`:
 
 ```bash
-dotnet publish -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true
+dotnet publish -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/linux-x64
 ```
 
 ## Stack

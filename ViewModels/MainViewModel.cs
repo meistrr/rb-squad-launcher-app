@@ -50,6 +50,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial int LiveThreshold { get; set; } = 50;
     [ObservableProperty] public partial bool OverrideSeedAndJoin { get; set; } = true;
     [ObservableProperty] public partial bool StartOnBoot { get; set; }
+    [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
 
     [ObservableProperty] public partial bool Monday { get; set; }
     [ObservableProperty] public partial bool Tuesday { get; set; }
@@ -92,6 +93,7 @@ public partial class MainViewModel : ViewModelBase
         ApiKey = s.ApiKey;
         LiveThreshold = s.LiveThreshold;
         OverrideSeedAndJoin = s.OverrideSeedAndJoin;
+        CloseToTray = s.CloseToTray;
         StartOnBoot = AutoStart.IsSupported ? AutoStart.IsEnabled() : s.StartOnBoot;
 
         if (TimeSpan.TryParseExact(s.JoinTime, "hh\\:mm", CultureInfo.InvariantCulture, out var t))
@@ -129,6 +131,7 @@ public partial class MainViewModel : ViewModelBase
                 Persist();
                 break;
             case nameof(OverrideSeedAndJoin):
+            case nameof(CloseToTray):
             case nameof(JoinTime):
             case nameof(Monday): case nameof(Tuesday): case nameof(Wednesday):
             case nameof(Thursday): case nameof(Friday): case nameof(Saturday): case nameof(Sunday):
@@ -151,6 +154,7 @@ public partial class MainViewModel : ViewModelBase
         LiveThreshold = LiveThreshold,
         OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
+        CloseToTray = CloseToTray,
     };
 
     private void Persist()

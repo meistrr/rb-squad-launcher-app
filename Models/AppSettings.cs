@@ -37,6 +37,12 @@ public sealed class AppSettings
     /// <summary>Launch the app automatically when the user logs in.</summary>
     public bool StartOnBoot { get; set; }
 
+    /// <summary>
+    /// When true (default), closing or minimizing the window hides it to the system tray
+    /// and the app keeps running (so an armed schedule still fires). Exit truly quits.
+    /// </summary>
+    public bool CloseToTray { get; set; } = true;
+
     public AppSettings Clone() => new()
     {
         BridgeUrl = BridgeUrl,
@@ -47,5 +53,6 @@ public sealed class AppSettings
         LiveThreshold = LiveThreshold,
         OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
+        CloseToTray = CloseToTray,
     };
 }

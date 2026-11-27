@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RbSquadLauncher.Views.HelpWindow"
+        Width="520" Height="620"
+        WindowStartupLocation="CenterOwner"
+        CanResize="True"
+        Background="{StaticResource RbBackgroundBrush}"
+        Icon="/Assets/rb-lion.ico"
+        Title="Help — RB Squad Launcher">
+
+    <ScrollViewer>
+        <StackPanel Margin="24" Spacing="14" MaxWidth="480">
+            <TextBlock Text="How it works" Classes="section" FontSize="14" />
+
+            <TextBlock Foreground="{StaticResource RbForegroundBrush}" TextWrapping="Wrap">
+                This launcher gets you into the <Run FontWeight="SemiBold" Text="RB | Royal Battalion [ENG]" /> Squad
+                server in one click. It asks the RB bridge for a fresh join link and opens it in Steam, which pulls
+                your game into the server.
+            </TextBlock>
+
+            <TextBlock Text="Before you join" Classes="section" FontSize="13" Margin="0,8,0,0" />
+            <StackPanel Spacing="6">
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="• Squad and Steam must be running on this PC." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="• The RB bridge service must be reachable at the Bridge URL in settings (default http://127.0.0.1:3000)." />
+            </StackPanel>
+
+            <TextBlock Text="Join now" Classes="section" FontSize="13" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Press JOIN RB NOW to join immediately. The app fetches the link and hands it to Steam." />
+
+            <TextBlock Text="Schedule &amp; Arm" Classes="section" FontSize="13" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Pick the weekdays and a time, then press Arm. While armed and running, the app auto-joins at that time on each selected day. Everyone arming for the same time (e.g. 17:00) piles in together to seed the server." />
+
+            <TextBlock Text="Seeding vs live" Classes="section" FontSize="13" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="The status shows SEEDING (a Seed map), LOW POP (below the live threshold) or LIVE. By default auto-join fires at the scheduled time regardless, so you help seed. Tick 'Only auto-join once the server is live' to wait for a full match instead. Set the live threshold in Bridge settings." />
+
+            <TextBlock Text="Start on boot" Classes="section" FontSize="13" Margin="0,8,0,0" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="File ▸ Start on boot launches the app at login, so an armed schedule keeps working without opening it each day." />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

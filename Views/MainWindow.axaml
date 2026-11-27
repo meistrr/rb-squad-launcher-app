@@ -1,0 +1,161 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RbSquadLauncher.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="470" d:DesignHeight="780"
+        x:Class="RbSquadLauncher.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/rb-lion.ico"
+        Width="470" Height="820" MinWidth="420" MinHeight="620"
+        Background="{StaticResource RbBackgroundBrush}"
+        Title="RB Squad Launcher">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <DockPanel>
+        <Menu DockPanel.Dock="Top" Background="#0e0e12">
+            <MenuItem Header="_File">
+                <MenuItem Header="Start on boot" ToggleType="CheckBox" IsChecked="{Binding StartOnBoot}" />
+                <Separator />
+                <MenuItem Header="Open settings folder…" Click="OnOpenSettingsFolder" />
+                <Separator />
+                <MenuItem Header="Exit" Click="OnExit" />
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="Help" Click="OnHelp" />
+                <MenuItem Header="About" Click="OnAbout" />
+            </MenuItem>
+        </Menu>
+
+        <ScrollViewer>
+            <StackPanel Margin="22" Spacing="16" MaxWidth="460" HorizontalAlignment="Stretch">
+
+                <!-- Header -->
+                <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,4,0,4">
+                    <Image Source="/Assets/rb-lion-256.png" Width="54" Height="54" />
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="ROYAL BATTALION"
+                                   Foreground="{StaticResource RbForegroundBrush}"
+                                   FontSize="20" FontWeight="Bold" LetterSpacing="2" />
+                        <TextBlock Text="Squad Launcher"
+                                   Foreground="{StaticResource RbGoldBrush}"
+                                   FontSize="13" LetterSpacing="4" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Status card -->
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" Classes="section" Text="SERVER STATUS" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="ghost" Padding="10,4" Command="{Binding RefreshCommand}"
+                                    Content="Refresh" FontSize="11" />
+                        </Grid>
+
+                        <TextBlock Text="{Binding ServerName}"
+                                   Foreground="{StaticResource RbForegroundBrush}"
+                                   FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+
+                        <Border Background="#0e0e12" CornerRadius="8" Padding="14,12">
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" >
+                                <Ellipse Grid.Row="0" Grid.Column="0" Width="12" Height="12"
+                                         Fill="{Binding StatusBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StatusText}"
+                                           Foreground="{Binding StatusBrush}" FontSize="20" FontWeight="Bold"
+                                           LetterSpacing="1" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
+                                    <Run Text="Players:  " Foreground="#9a9a98" />
+                                    <Run Text="{Binding PlayersText}" Foreground="#eeeee8" FontWeight="SemiBold" />
+                                </TextBlock>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,3,0,0">
+                                    <Run Text="Map:  " Foreground="#9a9a98" />
+                                    <Run Text="{Binding MapText}" Foreground="#eeeee8" />
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Classes="muted" Text="{Binding LastCheckedText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Join button -->
+                <Button Classes="primary" Command="{Binding JoinCommand}"
+                        HorizontalAlignment="Stretch" FontSize="16"
+                        Content="JOIN RB NOW" />
+
+                <!-- Scheduler card -->
+                <Border Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Classes="section" Text="SCHEDULE" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                            <ToggleButton Classes="day" Content="M" IsChecked="{Binding Monday}" />
+                            <ToggleButton Classes="day" Content="T" IsChecked="{Binding Tuesday}" />
+                            <ToggleButton Classes="day" Content="W" IsChecked="{Binding Wednesday}" />
+                            <ToggleButton Classes="day" Content="T" IsChecked="{Binding Thursday}" />
+                            <ToggleButton Classes="day" Content="F" IsChecked="{Binding Friday}" />
+                            <ToggleButton Classes="day" Content="S" IsChecked="{Binding Saturday}" />
+                            <ToggleButton Classes="day" Content="S" IsChecked="{Binding Sunday}" />
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Grid.Column="0" Text="Join at" VerticalAlignment="Center"
+                                       Foreground="{StaticResource RbMutedBrush}" Margin="0,0,12,0" />
+                            <TimePicker Grid.Column="1" HorizontalAlignment="Left"
+                                        ClockIdentifier="24HourClock"
+                                        SelectedTime="{Binding JoinTime}" />
+                        </Grid>
+
+                        <CheckBox IsChecked="{Binding OnlyJoinWhenLive}"
+                                  Foreground="{StaticResource RbForegroundBrush}">
+                            <TextBlock TextWrapping="Wrap">
+                                <Run Text="Only auto-join once the server is live" />
+                                <LineBreak />
+                                <Run Text="(off = join at the scheduled time to help seed)"
+                                     Foreground="#9a9a98" FontSize="11" />
+                            </TextBlock>
+                        </CheckBox>
+
+                        <ToggleButton Classes="arm" IsChecked="{Binding Armed}" Content="{Binding ArmButtonText}" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="When armed, the app auto-joins at the scheduled time on each selected day — keep it running." />
+                    </StackPanel>
+                </Border>
+
+                <!-- Settings -->
+                <Expander Header="Bridge settings" Background="{StaticResource RbCardBrush}"
+                          BorderBrush="{StaticResource RbCardBorderBrush}" BorderThickness="1"
+                          CornerRadius="10" Padding="4">
+                    <StackPanel Spacing="12" Margin="4,10,4,4">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="muted" Text="Bridge URL" />
+                            <TextBox Text="{Binding BridgeUrl}" Watermark="http://127.0.0.1:3000" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="muted" Text="API key (optional)" />
+                            <TextBox Text="{Binding ApiKey}" PasswordChar="•" Watermark="leave empty if the bridge has no key" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="muted" Text="Live threshold (players)" />
+                            <NumericUpDown Value="{Binding LiveThreshold}" Minimum="1" Maximum="100" Increment="1"
+                                           FormatString="0" HorizontalAlignment="Left" Width="120" />
+                            <TextBlock Classes="muted" FontSize="11"
+                                       Text="At or above this count the server reads as LIVE; below it, LOW POP. A 'Seed' map always reads as SEEDING." />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Activity -->
+                <Border Background="#0e0e12" CornerRadius="8" Padding="12,10">
+                    <TextBlock Text="{Binding ActivityText}" Foreground="{Binding ActivityBrush}"
+                               FontSize="12" TextWrapping="Wrap" />
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+
+</Window>

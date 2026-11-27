@@ -1,0 +1,133 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Styles.Resources>
+        <!-- Royal Battalion brand palette (from royalbattalion.xyz) -->
+        <Color x:Key="RbBackground">#08080a</Color>
+        <Color x:Key="RbCard">#16161b</Color>
+        <Color x:Key="RbCardBorder">#2a2a32</Color>
+        <Color x:Key="RbForeground">#eeeee8</Color>
+        <Color x:Key="RbMuted">#9a9a98</Color>
+        <Color x:Key="RbGold">#c8a84e</Color>
+        <Color x:Key="RbGoldDim">#7a6a34</Color>
+        <Color x:Key="RbGreen">#4ec86a</Color>
+        <Color x:Key="RbRed">#e05a5a</Color>
+
+        <SolidColorBrush x:Key="RbBackgroundBrush" Color="{StaticResource RbBackground}" />
+        <SolidColorBrush x:Key="RbCardBrush" Color="{StaticResource RbCard}" />
+        <SolidColorBrush x:Key="RbCardBorderBrush" Color="{StaticResource RbCardBorder}" />
+        <SolidColorBrush x:Key="RbForegroundBrush" Color="{StaticResource RbForeground}" />
+        <SolidColorBrush x:Key="RbMutedBrush" Color="{StaticResource RbMuted}" />
+        <SolidColorBrush x:Key="RbGoldBrush" Color="{StaticResource RbGold}" />
+        <SolidColorBrush x:Key="RbGreenBrush" Color="{StaticResource RbGreen}" />
+        <SolidColorBrush x:Key="RbRedBrush" Color="{StaticResource RbRed}" />
+    </Styles.Resources>
+
+    <!-- Card container -->
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{StaticResource RbCardBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource RbCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="18" />
+    </Style>
+
+    <!-- Section heading -->
+    <Style Selector="TextBlock.section">
+        <Setter Property="Foreground" Value="{StaticResource RbGoldBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="1.5" />
+        <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{StaticResource RbMutedBrush}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <!-- Primary gold button -->
+    <Style Selector="Button.primary">
+        <Setter Property="Background" Value="{StaticResource RbGoldBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource RbBackground}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="20,12" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#dcbd63" />
+        <Setter Property="TextBlock.Foreground" Value="{StaticResource RbBackground}" />
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource RbGoldDim}" />
+    </Style>
+
+    <!-- Outline / secondary button -->
+    <Style Selector="Button.ghost">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource RbForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource RbCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16,10" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#1f1f26" />
+    </Style>
+
+    <!-- Day toggle buttons -->
+    <Style Selector="ToggleButton.day">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource RbMutedBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource RbCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ToggleButton.day:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource RbGoldBrush}" />
+        <Setter Property="TextBlock.Foreground" Value="{StaticResource RbBackground}" />
+    </Style>
+    <Style Selector="ToggleButton.day:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#1f1f26" />
+    </Style>
+    <Style Selector="ToggleButton.day:checked:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#dcbd63" />
+    </Style>
+
+    <!-- Arm toggle -->
+    <Style Selector="ToggleButton.arm">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource RbForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource RbCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="20,12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.arm:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#1f1f26" />
+    </Style>
+    <Style Selector="ToggleButton.arm:checked">
+        <Setter Property="Foreground" Value="{StaticResource RbGreen}" />
+    </Style>
+    <Style Selector="ToggleButton.arm:checked /template/ ContentPresenter">
+        <Setter Property="Background" Value="#14321d" />
+        <Setter Property="BorderBrush" Value="{StaticResource RbGreen}" />
+    </Style>
+    <Style Selector="ToggleButton.arm:checked:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#1a3f25" />
+    </Style>
+
+</Styles>

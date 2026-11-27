@@ -1,0 +1,50 @@
+using System;
+using System.Text.Json.Serialization;
+
+namespace RbSquadLauncher.Models;
+
+/// <summary>Persisted user settings. Serialized to settings.json in the app data folder.</summary>
+public sealed class AppSettings
+{
+    /// <summary>Base URL of the RB Squad launcher bridge.</summary>
+    public string BridgeUrl { get; set; } = "http://127.0.0.1:3000";
+
+    /// <summary>Optional API key; sent as a Bearer token when set.</summary>
+    public string ApiKey { get; set; } = "";
+
+    /// <summary>Scheduled auto-join time of day, as "HH:mm" (24h, local time).</summary>
+    public string JoinTime { get; set; } = "17:00";
+
+    /// <summary>Days the scheduler fires on. Index 0 = Monday ... 6 = Sunday.</summary>
+    public bool[] Days { get; set; } = new bool[7];
+
+    /// <summary>Whether the scheduler is armed.</summary>
+    public bool Armed { get; set; }
+
+    /// <summary>
+    /// Player count at or above which the server is considered "live" (vs low population).
+    /// A seeding map name always reads as seeding regardless of this.
+    /// </summary>
+    public int LiveThreshold { get; set; } = 50;
+
+    /// <summary>
+    /// When true, an armed auto-join waits until the server is live before joining.
+    /// Default false: join at the scheduled time regardless (the point is to help seed).
+    /// </summary>
+    public bool OnlyJoinWhenLive { get; set; }
+
+    /// <summary>Launch the app automatically when the user logs in.</summary>
+    public bool StartOnBoot { get; set; }
+
+    public AppSettings Clone() => new()
+    {
+        BridgeUrl = BridgeUrl,
+        ApiKey = ApiKey,
+        JoinTime = JoinTime,
+        Days = (bool[])Days.Clone(),
+        Armed = Armed,
+        LiveThreshold = LiveThreshold,
+        OnlyJoinWhenLive = OnlyJoinWhenLive,
+        StartOnBoot = StartOnBoot,
+    };
+}

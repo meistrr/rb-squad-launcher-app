@@ -65,8 +65,9 @@ public sealed class BridgeClient
     }
 
     /// <summary>Resolve RB's session, ensure the party, and return the join link + server info.</summary>
-    public Task<JoinResult> JoinAsync(CancellationToken ct = default) =>
-        GetJsonAsync<JoinResult>("/join?format=json", ct);
+    /// <param name="fresh">Skip the bridge's lookup cache so a restarted server session is picked up.</param>
+    public Task<JoinResult> JoinAsync(bool fresh = false, CancellationToken ct = default) =>
+        GetJsonAsync<JoinResult>(fresh ? "/join?format=json&fresh" : "/join?format=json", ct);
 
     /// <summary>Current RB server info and EOS session id.</summary>
     public Task<ServerInfo> GetServerAsync(CancellationToken ct = default) =>

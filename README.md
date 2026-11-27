@@ -30,6 +30,12 @@ EOS/Steam internals — that all lives in the bridge.
   found), then opens the join link. If Squad is already at the menu it joins immediately.
   Toggle under *File ▸ Auto-start Squad if it isn't running* (on by default); turn it off
   to have Join warn instead when Squad isn't running.
+- **Recovers from failed joins** — after opening the link, the app reads `SquadGame.log` to
+  confirm the player actually reached the server. If a join it started *from the main menu*
+  doesn't land (stale party, failed travel, stuck at the menu), it force-restarts Squad and
+  retries once with a fresh link. It only ever engages from a menu state, so it never reboots
+  an already in-game session. Toggle under *File ▸ Restart Squad and retry if a join fails*
+  (on by default).
 - **Start on boot** (File menu) — launch at login so an armed schedule survives
   reboots. Windows uses the per-user `Run` key; Linux uses an XDG autostart entry.
 - **Close / minimize to tray** (File menu, on by default) — closing or minimizing

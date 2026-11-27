@@ -21,6 +21,7 @@
                 <MenuItem Header="Start on boot" ToggleType="CheckBox" IsChecked="{Binding StartOnBoot}" />
                 <MenuItem Header="Close / minimize to tray" ToggleType="CheckBox" IsChecked="{Binding CloseToTray}" />
                 <MenuItem Header="Auto-start Squad if it isn't running" ToggleType="CheckBox" IsChecked="{Binding AutoStartSquad}" />
+                <MenuItem Header="Restart Squad and retry if a join fails" ToggleType="CheckBox" IsChecked="{Binding AutoRebootOnFailedJoin}" />
                 <Separator />
                 <MenuItem Header="Open settings folder…" Click="OnOpenSettingsFolder" />
                 <Separator />

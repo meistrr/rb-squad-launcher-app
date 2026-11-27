@@ -57,6 +57,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial bool StartOnBoot { get; set; }
     [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
     [ObservableProperty] public partial bool AutoStartSquad { get; set; } = true;
+    [ObservableProperty] public partial bool AutoRebootOnFailedJoin { get; set; } = true;
 
     [ObservableProperty] public partial bool Monday { get; set; }
     [ObservableProperty] public partial bool Tuesday { get; set; }
@@ -105,6 +106,7 @@ public partial class MainViewModel : ViewModelBase
         OverrideSeedAndJoin = s.OverrideSeedAndJoin;
         CloseToTray = s.CloseToTray;
         AutoStartSquad = s.AutoStartSquad;
+        AutoRebootOnFailedJoin = s.AutoRebootOnFailedJoin;
         StartOnBoot = AutoStart.IsSupported ? AutoStart.IsEnabled() : s.StartOnBoot;
 
         if (TimeSpan.TryParseExact(s.JoinTime, "hh\\:mm", CultureInfo.InvariantCulture, out var t))
@@ -144,6 +146,7 @@ public partial class MainViewModel : ViewModelBase
             case nameof(OverrideSeedAndJoin):
             case nameof(CloseToTray):
             case nameof(AutoStartSquad):
+            case nameof(AutoRebootOnFailedJoin):
             case nameof(JoinTime):
             case nameof(Monday): case nameof(Tuesday): case nameof(Wednesday):
             case nameof(Thursday): case nameof(Friday): case nameof(Saturday): case nameof(Sunday):
@@ -168,6 +171,7 @@ public partial class MainViewModel : ViewModelBase
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
         AutoStartSquad = AutoStartSquad,
+        AutoRebootOnFailedJoin = AutoRebootOnFailedJoin,
     };
 
     private void Persist()
@@ -198,64 +202,102 @@ public partial class MainViewModel : ViewModelBase
 
     // ---- Join + status --------------------------------------------------------------
 
+    private const int MaxJoinAttempts = 2; // the first try + one reboot-and-retry
+    private static readonly TimeSpan VerifyTimeout = TimeSpan.FromSeconds(75);
+
     private async Task DoJoinAsync(bool manual)
     {
         if (IsBusy) return;
         IsBusy = true;
         _joinCts = new CancellationTokenSource();
         var ct = _joinCts.Token;
+        var forceLaunch = false; // set after a reboot so we relaunch even if auto-start is off
         try
         {
-            RefreshSquad();
-
-            // If Squad isn't up, either start it and wait for the menu, or refuse.
-            if (!SquadRunning)
+            for (var attempt = 1; attempt <= MaxJoinAttempts; attempt++)
             {
-                if (!AutoStartSquad)
-                {
-                    SetActivity("Squad isn't running. Start it and wait at the main menu, then press Join.", BadBrush);
-                    return;
-                }
-
-                SetActivity("Squad isn't running — launching it via Steam…", GoldBrush);
-                var baseline = SquadLauncher.CurrentLogLength();
-                SquadLauncher.Launch();
-
-                var wait = await SquadLauncher.WaitForMainMenuAsync(
-                    baseline,
-                    TimeSpan.FromMinutes(3),
-                    elapsed => SetActivity($"Waiting for Squad to reach the main menu… ({elapsed:mm\\:ss})", GoldBrush),
-                    ct);
-
                 RefreshSquad();
 
-                if (wait == SquadWaitResult.Canceled) { SetActivity("Join canceled.", Brushes.Gray); return; }
-                if (wait == SquadWaitResult.TimedOut)
+                // Make sure Squad is up and at the menu.
+                if (!SquadRunning)
                 {
-                    SetActivity("Timed out waiting for Squad to load. Once it's at the menu, press Join.", BadBrush);
+                    if (!AutoStartSquad && !forceLaunch)
+                    {
+                        SetActivity("Squad isn't running. Start it and wait at the main menu, then press Join.", BadBrush);
+                        return;
+                    }
+
+                    SetActivity("Squad isn't running — launching it via Steam…", GoldBrush);
+                    var baseline = SquadLauncher.CurrentLogLength();
+                    SquadLauncher.Launch();
+
+                    var wait = await SquadLauncher.WaitForMainMenuAsync(
+                        baseline,
+                        TimeSpan.FromMinutes(3),
+                        elapsed => SetActivity($"Waiting for Squad to reach the main menu… ({elapsed:mm\\:ss})", GoldBrush),
+                        ct);
+                    RefreshSquad();
+
+                    if (wait == SquadWaitResult.Canceled) { SetActivity("Join canceled.", Brushes.Gray); return; }
+                    if (wait == SquadWaitResult.TimedOut)
+                    {
+                        SetActivity("Timed out waiting for Squad to load. Once it's at the menu, press Join.", BadBrush);
+                        return;
+                    }
+                }
+
+                // Only verify-and-reboot when starting from the menu — never touch a live game.
+                var fromMenu = SquadLauncher.IsAtMainMenu();
+
+                SetActivity(manual ? "Requesting join link…" : "Auto-join: requesting join link…", Brushes.Gray);
+                JoinResult result;
+                try
+                {
+                    result = await _bridge.JoinAsync(fresh: attempt > 1, ct);
+                }
+                catch (BridgeException ex) { SetActivity($"Join failed: {ex.Message}", BadBrush); return; }
+
+                if (result.Server != null) ApplyServerInfo(result.Server);
+                if (string.IsNullOrWhiteSpace(result.Url)) { SetActivity("Bridge did not return a join link.", BadBrush); return; }
+
+                var verifyBaseline = SquadLauncher.CurrentLogLength();
+                LinkLauncher.Open(result.Url!);
+
+                if (!fromMenu)
+                {
+                    // Already in a game: don't monitor or reboot an active session.
+                    SetActivity($"Opened join link — Squad should now be joining {ServerName}.", GoodBrush);
                     return;
                 }
-                SetActivity("Squad is ready — joining…", GoodBrush);
+
+                SetActivity("Opened join link — confirming you reach the server…", GoldBrush);
+                var outcome = await SquadLauncher.WaitForJoinOutcomeAsync(
+                    verifyBaseline,
+                    VerifyTimeout,
+                    elapsed => SetActivity($"Confirming join… ({elapsed:mm\\:ss})", GoldBrush),
+                    ct);
+
+                if (outcome == JoinOutcome.Canceled) { SetActivity("Join canceled.", Brushes.Gray); return; }
+                if (outcome == JoinOutcome.Joined) { SetActivity($"Joined {ServerName}.", GoodBrush); return; }
+
+                // Join failed (stale party, failed travel, or stuck at the menu).
+                if (!AutoRebootOnFailedJoin || attempt >= MaxJoinAttempts)
+                {
+                    SetActivity("Join didn't complete. Try again, or restart Squad.", BadBrush);
+                    return;
+                }
+
+                SetActivity($"Join didn't take — restarting Squad and retrying ({attempt}/{MaxJoinAttempts - 1})…", GoldBrush);
+                SquadLauncher.Kill();
+                forceLaunch = true;
+                try { await Task.Delay(TimeSpan.FromSeconds(3), ct); }
+                catch (OperationCanceledException) { SetActivity("Join canceled.", Brushes.Gray); return; }
+                // loop: relaunch Squad and retry with a fresh link
             }
-
-            // Squad is running / ready: fetch the link and open it.
-            SetActivity(manual ? "Requesting join link…" : "Auto-join: requesting join link…", Brushes.Gray);
-            var result = await _bridge.JoinAsync(ct);
-            if (result.Server != null) ApplyServerInfo(result.Server);
-
-            if (string.IsNullOrWhiteSpace(result.Url))
-                throw new BridgeException("Bridge did not return a join link.");
-
-            LinkLauncher.Open(result.Url!);
-            SetActivity($"Opened join link — Squad should now be joining {ServerName}.", GoodBrush);
         }
         catch (OperationCanceledException)
         {
             SetActivity("Join canceled.", Brushes.Gray);
-        }
-        catch (BridgeException ex)
-        {
-            SetActivity($"Join failed: {ex.Message}", BadBrush);
         }
         catch (Exception ex)
         {

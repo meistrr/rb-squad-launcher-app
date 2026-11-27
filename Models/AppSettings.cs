@@ -51,6 +51,13 @@ public sealed class AppSettings
     /// </summary>
     public bool AutoStartSquad { get; set; } = true;
 
+    /// <summary>
+    /// When true (default), if a join the launcher started from the main menu doesn't land
+    /// the player on the server (stale party, failed travel, etc.), it force-restarts Squad
+    /// and retries once with a fresh link. Never engages for an already in-game session.
+    /// </summary>
+    public bool AutoRebootOnFailedJoin { get; set; } = true;
+
     public AppSettings Clone() => new()
     {
         BridgeUrl = BridgeUrl,
@@ -63,5 +70,6 @@ public sealed class AppSettings
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
         AutoStartSquad = AutoStartSquad,
+        AutoRebootOnFailedJoin = AutoRebootOnFailedJoin,
     };
 }

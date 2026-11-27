@@ -25,6 +25,7 @@
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="• So with 'Auto-start Squad if it isn't running' on (File menu, default), Join (and a scheduled auto-join) first launches Squad via Steam, waits until it reaches the main menu by reading SquadGame.log, then opens the join link. Turn it off and Join instead warns when Squad isn't running." />
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="• Steam must be running too." />
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="• The RB bridge service must be reachable at the Bridge URL in settings (default http://127.0.0.1:3000)." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="• With 'Restart Squad and retry if a join fails' on (File menu, default), after opening the link the app watches the log to confirm you reach the server; if a join it started from the menu doesn't land (stale party, failed travel), it force-restarts Squad and retries once with a fresh link. It never touches an already in-game session." />
             </StackPanel>
 
             <TextBlock Text="Join now" Classes="section" FontSize="13" Margin="0,8,0,0" />

@@ -20,6 +20,7 @@
             <MenuItem Header="_File">
                 <MenuItem Header="Start on boot" ToggleType="CheckBox" IsChecked="{Binding StartOnBoot}" />
                 <MenuItem Header="Close / minimize to tray" ToggleType="CheckBox" IsChecked="{Binding CloseToTray}" />
+                <MenuItem Header="Require Squad running before joining" ToggleType="CheckBox" IsChecked="{Binding RequireSquadRunning}" />
                 <Separator />
                 <MenuItem Header="Open settings folder…" Click="OnOpenSettingsFolder" />
                 <Separator />
@@ -83,9 +84,21 @@
                 </Border>
 
                 <!-- Join button -->
-                <Button Classes="primary" Command="{Binding JoinCommand}"
-                        HorizontalAlignment="Stretch" FontSize="16"
-                        Content="JOIN RB NOW" />
+                <StackPanel Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <Ellipse Width="9" Height="9" Fill="{Binding SquadStatusBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding SquadStatusText}" Foreground="{Binding SquadStatusBrush}"
+                                   FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Button Classes="primary" Command="{Binding JoinCommand}"
+                            HorizontalAlignment="Stretch" FontSize="16"
+                            Content="JOIN RB NOW" />
+
+                    <TextBlock Classes="muted" FontSize="11" HorizontalAlignment="Center" TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Text="Start Squad and wait at the main menu before joining — opening the link cold will fail." />
+                </StackPanel>
 
                 <!-- Scheduler card -->
                 <Border Classes="card">

@@ -21,7 +21,13 @@ EOS/Steam internals — that all lives in the bridge.
 - **Live / seeding indicator** — polls the bridge's `/server` info and shows
   **SEEDING** (a `Seed` map), **LOW POP** (below the live threshold) or **LIVE**.
   By default auto-join fires at the scheduled time regardless, so you help seed;
-  tick *Only auto-join once the server is live* to wait for a full match instead.
+  untick *Override seed and join anyway at scheduled time* to wait for a full match.
+- **Squad must be running first** — opening the join link cold-launches Squad, and the
+  game joins the party before it finishes loading and never reaches the server. So the
+  app detects whether Squad is running, shows it, warns on a manual Join when it isn't,
+  and makes a scheduled auto-join wait until Squad is up. Toggle under *File ▸ Require
+  Squad running before joining* (on by default). Start Squad and wait at the main menu
+  before joining.
 - **Start on boot** (File menu) — launch at login so an armed schedule survives
   reboots. Windows uses the per-user `Run` key; Linux uses an XDG autostart entry.
 - **Close / minimize to tray** (File menu, on by default) — closing or minimizing

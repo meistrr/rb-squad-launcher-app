@@ -43,6 +43,14 @@ public sealed class AppSettings
     /// </summary>
     public bool CloseToTray { get; set; } = true;
 
+    /// <summary>
+    /// When true (default), the app only joins when Squad is already running (opening the
+    /// link otherwise cold-launches Squad and the join fails). Manual Join warns instead of
+    /// opening; a scheduled auto-join waits until Squad is running. Turn off if detection
+    /// misbehaves (e.g. some Linux/Proton setups).
+    /// </summary>
+    public bool RequireSquadRunning { get; set; } = true;
+
     public AppSettings Clone() => new()
     {
         BridgeUrl = BridgeUrl,
@@ -54,5 +62,6 @@ public sealed class AppSettings
         OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
+        RequireSquadRunning = RequireSquadRunning,
     };
 }

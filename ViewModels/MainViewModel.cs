@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using Avalonia.Media;
@@ -22,10 +23,10 @@ public partial class MainViewModel : ViewModelBase
 
     // Scheduler state
     private DateOnly? _lastFiredDate;
-    private bool _waitingForLive;
-    private DateTime _waitingSince;
+    private bool _pendingJoin;
+    private DateTime _pendingSince;
     private static readonly TimeSpan CatchUpWindow = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan WaitForLiveMax = TimeSpan.FromMinutes(90);
+    private static readonly TimeSpan MaxPendingWait = TimeSpan.FromMinutes(90);
 
     public MainViewModel()
     {
@@ -33,6 +34,8 @@ public partial class MainViewModel : ViewModelBase
         LoadFromSettings(_settings);
 
         PropertyChanged += OnAnyPropertyChanged;
+
+        RefreshSquad();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _timer.Tick += async (_, _) => await TickAsync();
@@ -51,6 +54,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial bool OverrideSeedAndJoin { get; set; } = true;
     [ObservableProperty] public partial bool StartOnBoot { get; set; }
     [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
+    [ObservableProperty] public partial bool RequireSquadRunning { get; set; } = true;
 
     [ObservableProperty] public partial bool Monday { get; set; }
     [ObservableProperty] public partial bool Tuesday { get; set; }
@@ -74,6 +78,10 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial string MapText { get; set; } = "—";
     [ObservableProperty] public partial string LastCheckedText { get; set; } = "";
 
+    [ObservableProperty] public partial bool SquadRunning { get; set; }
+    [ObservableProperty] public partial string SquadStatusText { get; set; } = "Checking for Squad…";
+    [ObservableProperty] public partial IBrush SquadStatusBrush { get; set; } = Brushes.Gray;
+
     [ObservableProperty] public partial string ActivityText { get; set; } = "Ready.";
     [ObservableProperty] public partial IBrush ActivityBrush { get; set; } = Brushes.Gray;
 
@@ -94,6 +102,7 @@ public partial class MainViewModel : ViewModelBase
         LiveThreshold = s.LiveThreshold;
         OverrideSeedAndJoin = s.OverrideSeedAndJoin;
         CloseToTray = s.CloseToTray;
+        RequireSquadRunning = s.RequireSquadRunning;
         StartOnBoot = AutoStart.IsSupported ? AutoStart.IsEnabled() : s.StartOnBoot;
 
         if (TimeSpan.TryParseExact(s.JoinTime, "hh\\:mm", CultureInfo.InvariantCulture, out var t))
@@ -132,13 +141,14 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case nameof(OverrideSeedAndJoin):
             case nameof(CloseToTray):
+            case nameof(RequireSquadRunning):
             case nameof(JoinTime):
             case nameof(Monday): case nameof(Tuesday): case nameof(Wednesday):
             case nameof(Thursday): case nameof(Friday): case nameof(Saturday): case nameof(Sunday):
                 Persist();
                 break;
             case nameof(Armed):
-                if (!Armed) { _waitingForLive = false; }
+                if (!Armed) { _pendingJoin = false; }
                 Persist();
                 break;
         }
@@ -155,6 +165,7 @@ public partial class MainViewModel : ViewModelBase
         OverrideSeedAndJoin = OverrideSeedAndJoin,
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
+        RequireSquadRunning = RequireSquadRunning,
     };
 
     private void Persist()
@@ -188,6 +199,15 @@ public partial class MainViewModel : ViewModelBase
     private async Task DoJoinAsync(bool manual)
     {
         if (IsBusy) return;
+
+        RefreshSquad();
+        if (manual && RequireSquadRunning && !SquadRunning)
+        {
+            // Opening the link now would cold-launch Squad and the join would fail.
+            SetActivity("Squad isn't running. Start Squad and wait at the main menu, then press Join.", BadBrush);
+            return;
+        }
+
         IsBusy = true;
         SetActivity(manual ? "Requesting join link…" : "Auto-join: requesting join link…", Brushes.Gray);
         try
@@ -291,41 +311,56 @@ public partial class MainViewModel : ViewModelBase
 
     private bool IsLiveNow => StatusKind == ServerStatusKind.Live;
 
+    private void RefreshSquad()
+    {
+        var running = SquadDetector.IsRunning();
+        SquadRunning = running;
+        if (running)
+        {
+            SquadStatusText = "Squad is running";
+            SquadStatusBrush = GoodBrush;
+        }
+        else
+        {
+            SquadStatusText = "Squad not detected — start it and wait at the main menu";
+            SquadStatusBrush = GoldBrush;
+        }
+    }
+
     // ---- Scheduler ------------------------------------------------------------------
 
     private async Task TickAsync()
     {
+        RefreshSquad();
         await RefreshServerAsync();
         EvaluateSchedule();
     }
 
     private void EvaluateSchedule()
     {
-        if (!Armed) { _waitingForLive = false; return; }
+        if (!Armed) { _pendingJoin = false; return; }
 
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
 
-        // If waiting for the server to go live after a scheduled trigger, join once live.
-        if (_waitingForLive)
+        // After a scheduled trigger whose conditions weren't met yet, keep checking and
+        // join once they are (Squad running, and server live if the user requires it).
+        if (_pendingJoin)
         {
-            if (now - _waitingSince > WaitForLiveMax)
+            if (now - _pendingSince > MaxPendingWait)
             {
-                _waitingForLive = false;
-                SetActivity("Gave up waiting for the server to go live.", BadBrush);
+                _pendingJoin = false;
+                _lastFiredDate = today; // don't retry again today
+                SetActivity($"Gave up waiting to auto-join (needed: {PendingReason()}).", BadBrush);
             }
-            else if (IsLiveNow)
+            else if (ConditionsMet())
             {
-                _waitingForLive = false;
+                _pendingJoin = false;
                 _lastFiredDate = today;
-                SetActivity("Server is live — auto-joining now.", GoodBrush);
+                SetActivity("Conditions met — auto-joining now.", GoodBrush);
                 _ = DoJoinAsync(manual: false);
-                return;
             }
-            else
-            {
-                return; // keep waiting
-            }
+            return;
         }
 
         if (!IsScheduledDay(now.DayOfWeek)) return;
@@ -335,18 +370,34 @@ public partial class MainViewModel : ViewModelBase
         if (now < scheduled) return;                       // not time yet
         if (now - scheduled > CatchUpWindow) return;       // missed the window
 
-        // Time to fire. By default we override seeding and join now; only wait for
-        // live if the user cleared the override.
-        if (!OverrideSeedAndJoin && !IsLiveNow)
+        if (ConditionsMet())
         {
-            _waitingForLive = true;
-            _waitingSince = now;
-            SetActivity($"Scheduled time reached — waiting for {ServerName} to go live…", GoldBrush);
-            return;
+            _lastFiredDate = today;
+            _ = DoJoinAsync(manual: false);
         }
+        else
+        {
+            _pendingJoin = true;
+            _pendingSince = now;
+            SetActivity($"Scheduled time reached — waiting: {PendingReason()}.", GoldBrush);
+        }
+    }
 
-        _lastFiredDate = today;
-        _ = DoJoinAsync(manual: false);
+    /// <summary>Whether an auto-join may fire right now.</summary>
+    private bool ConditionsMet()
+    {
+        var squadOk = !RequireSquadRunning || SquadRunning;
+        var liveOk = OverrideSeedAndJoin || IsLiveNow;
+        return squadOk && liveOk;
+    }
+
+    /// <summary>Human-readable description of what an auto-join is still waiting on.</summary>
+    private string PendingReason()
+    {
+        var reasons = new List<string>();
+        if (RequireSquadRunning && !SquadRunning) reasons.Add("start Squad and wait at the main menu");
+        if (!OverrideSeedAndJoin && !IsLiveNow) reasons.Add("server to go live");
+        return reasons.Count > 0 ? string.Join(" + ", reasons) : "ready";
     }
 
     private bool IsScheduledDay(DayOfWeek d) => d switch

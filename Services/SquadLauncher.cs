@@ -9,7 +9,7 @@ namespace RbSquadLauncher.Services;
 
 public enum SquadWaitResult { Ready, Fallback, TimedOut, Canceled }
 
-public enum JoinOutcome { Joined, Failed, Canceled }
+public enum JoinOutcome { Joined, Failed, AuthFailed, Canceled }
 
 /// <summary>
 /// Starts Squad via Steam and waits until it has reached the main menu (by tailing
@@ -71,6 +71,18 @@ public static class SquadLauncher
         "TravelFailure",
         "PendingConnectionFailure",
     };
+
+    // Squad couldn't log into EOS/online services because it can't get a Steam session
+    // ticket (Steam offline / not signed in). No join can work until this is fixed, and a
+    // reboot just relaunches into the same problem — so this is a distinct outcome.
+    private static readonly string[] AuthFailureMarkers =
+    {
+        "Unable to start obtainment of session ticket from SteamUser",
+        "Failed to login to online services",
+    };
+
+    // Require several so a single transient startup blip isn't mistaken for the failure.
+    private const int AuthFailureThreshold = 3;
 
     /// <summary>Launch Squad normally through Steam (not the joinlobby link).</summary>
     public static void Launch() => LinkLauncher.Open($"steam://run/{SquadAppId}");
@@ -141,6 +153,13 @@ public static class SquadLauncher
     private static bool IsJoinFailureLine(string line)
     {
         foreach (var m in JoinFailureMarkers)
+            if (line.Contains(m, StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+    private static bool IsAuthFailureLine(string line)
+    {
+        foreach (var m in AuthFailureMarkers)
             if (line.Contains(m, StringComparison.Ordinal)) return true;
         return false;
     }
@@ -260,6 +279,7 @@ public static class SquadLauncher
         long pos = baselineLength;
         var carry = string.Empty;
         var negotiating = false;
+        var authErrors = 0;
 
         while (true)
         {
@@ -289,6 +309,8 @@ public static class SquadLauncher
                         foreach (var line in complete.Split('\n'))
                         {
                             if (IsJoinFailureLine(line)) return JoinOutcome.Failed;     // rare explicit / stale party
+                            if (IsAuthFailureLine(line) && ++authErrors >= AuthFailureThreshold)
+                                return JoinOutcome.AuthFailed;                          // Steam/EOS login broken
                             if (IsJoinSuccessLine(line)) return JoinOutcome.Joined;
                             if (!negotiating && line.Contains(NegotiatingMarker, StringComparison.Ordinal))
                                 negotiating = true; // actively trying — very likely to succeed

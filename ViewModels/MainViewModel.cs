@@ -308,6 +308,12 @@ public partial class MainViewModel : ViewModelBase
 
                 if (outcome == JoinOutcome.Canceled) { SetActivity("Join canceled.", Brushes.Gray); return; }
                 if (outcome == JoinOutcome.Joined) { SetActivity($"Joined {ServerName}.", GoodBrush); return; }
+                if (outcome == JoinOutcome.AuthFailed)
+                {
+                    // Steam/EOS login is broken — a reboot just relaunches into the same problem.
+                    SetActivity("Squad isn't logged in to Steam's online services (no session ticket). Make sure Steam is online and signed in, then Join again.", BadBrush);
+                    return;
+                }
 
                 // Join failed (stale party, failed travel, or stuck at the menu).
                 if (!AutoRebootOnFailedJoin || attempt >= MaxJoinAttempts)

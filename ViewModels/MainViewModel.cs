@@ -278,6 +278,13 @@ public partial class MainViewModel : ViewModelBase
                 if (result.Server != null) ApplyServerInfo(result.Server);
                 if (string.IsNullOrWhiteSpace(result.Url)) { SetActivity("Bridge did not return a join link.", BadBrush); return; }
 
+                // Defence in depth: never shell-launch anything but a Squad joinlobby link.
+                if (!BridgeClient.IsTrustedJoinLink(result.Url))
+                {
+                    SetActivity("Refused an unexpected link from the bridge (safety) — not opening it.", BadBrush);
+                    return;
+                }
+
                 var verifyBaseline = SquadLauncher.CurrentLogLength();
                 LinkLauncher.Open(result.Url!);
 

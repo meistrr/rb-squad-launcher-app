@@ -2,6 +2,7 @@ using System;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using RbSquadLauncher.Models;
@@ -64,10 +65,30 @@ public sealed class BridgeClient
         return value;
     }
 
+    // The app launches the returned link with the OS shell, so a hijacked or spoofed bridge
+    // must not be able to hand us anything but a Squad joinlobby link — otherwise it could
+    // make us open an arbitrary protocol handler or executable. Allowlist the exact shape:
+    // steam://joinlobby/<Squad appid>/<lobbyId>[/<ownerSteamId>], digits only.
+    private static readonly Regex JoinLinkPattern = new(
+        @"^steam://joinlobby/393380/[0-9]+(/[0-9]+)?$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>True only for a well-formed Squad joinlobby link that is safe to open.</summary>
+    public static bool IsTrustedJoinLink(string? url) =>
+        !string.IsNullOrEmpty(url) && JoinLinkPattern.IsMatch(url);
+
     /// <summary>Resolve RB's session, ensure the party, and return the join link + server info.</summary>
     /// <param name="fresh">Skip the bridge's lookup cache so a restarted server session is picked up.</param>
-    public Task<JoinResult> JoinAsync(bool fresh = false, CancellationToken ct = default) =>
-        GetJsonAsync<JoinResult>(fresh ? "/join?format=json&fresh" : "/join?format=json", ct);
+    public async Task<JoinResult> JoinAsync(bool fresh = false, CancellationToken ct = default)
+    {
+        var result = await GetJsonAsync<JoinResult>(
+            fresh ? "/join?format=json&fresh" : "/join?format=json", ct).ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(result.Url) && !IsTrustedJoinLink(result.Url))
+            throw new BridgeException("The bridge returned a link that is not a Squad join link; refusing to open it.");
+
+        return result;
+    }
 
     /// <summary>Current RB server info and EOS session id.</summary>
     public Task<ServerInfo> GetServerAsync(CancellationToken ct = default) =>

@@ -53,7 +53,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial string ApiKey { get; set; } = "";
     [ObservableProperty] public partial TimeSpan JoinTime { get; set; } = new(17, 0, 0);
     [ObservableProperty] public partial int LiveThreshold { get; set; } = 50;
-    [ObservableProperty] public partial bool OverrideSeedAndJoin { get; set; } = true;
+    [ObservableProperty] public partial bool OnlyJoinWhenLive { get; set; }
     [ObservableProperty] public partial bool StartOnBoot { get; set; }
     [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
     [ObservableProperty] public partial bool AutoStartSquad { get; set; } = true;
@@ -103,7 +103,7 @@ public partial class MainViewModel : ViewModelBase
         BridgeUrl = s.BridgeUrl;
         ApiKey = s.ApiKey;
         LiveThreshold = s.LiveThreshold;
-        OverrideSeedAndJoin = s.OverrideSeedAndJoin;
+        OnlyJoinWhenLive = s.OnlyJoinWhenLive;
         CloseToTray = s.CloseToTray;
         AutoStartSquad = s.AutoStartSquad;
         AutoRebootOnFailedJoin = s.AutoRebootOnFailedJoin;
@@ -143,7 +143,7 @@ public partial class MainViewModel : ViewModelBase
                 ApplyStartOnBoot();
                 Persist();
                 break;
-            case nameof(OverrideSeedAndJoin):
+            case nameof(OnlyJoinWhenLive):
             case nameof(CloseToTray):
             case nameof(AutoStartSquad):
             case nameof(AutoRebootOnFailedJoin):
@@ -167,7 +167,7 @@ public partial class MainViewModel : ViewModelBase
         Days = new[] { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday },
         Armed = Armed,
         LiveThreshold = LiveThreshold,
-        OverrideSeedAndJoin = OverrideSeedAndJoin,
+        OnlyJoinWhenLive = OnlyJoinWhenLive,
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
         AutoStartSquad = AutoStartSquad,
@@ -208,6 +208,9 @@ public partial class MainViewModel : ViewModelBase
     private static readonly TimeSpan VerifyTimeout = TimeSpan.FromSeconds(75);
     // Grace after the menu-wait times out but Squad is up, before opening the link anyway.
     private static readonly TimeSpan FallbackGrace = TimeSpan.FromSeconds(15);
+    // Settle time after Squad reaches the menu before opening the join link (lets online
+    // login / EOS finish so the join actually takes).
+    private static readonly TimeSpan MenuSettleDelay = TimeSpan.FromSeconds(10);
 
     private async Task DoJoinAsync(bool manual)
     {
@@ -259,6 +262,12 @@ public partial class MainViewModel : ViewModelBase
                     else if (wait == SquadWaitResult.Fallback)
                     {
                         SetActivity("No Squad log found — joining after a short wait (fallback)…", GoldBrush);
+                    }
+                    else // Ready: confirmed at the main menu — give it a moment to settle.
+                    {
+                        SetActivity("At the main menu — waiting a few seconds before joining…", GoldBrush);
+                        try { await Task.Delay(MenuSettleDelay, ct); }
+                        catch (OperationCanceledException) { SetActivity("Join canceled.", Brushes.Gray); return; }
                     }
                 }
 
@@ -501,7 +510,8 @@ public partial class MainViewModel : ViewModelBase
     private bool ConditionsMet()
     {
         var squadOk = SquadRunning || AutoStartSquad;
-        var liveOk = OverrideSeedAndJoin || IsLiveNow;
+        // Default: join even while seeding. Only gate on "live" when the override is set.
+        var liveOk = !OnlyJoinWhenLive || IsLiveNow;
         return squadOk && liveOk;
     }
 
@@ -510,7 +520,7 @@ public partial class MainViewModel : ViewModelBase
     {
         var reasons = new List<string>();
         if (!SquadRunning && !AutoStartSquad) reasons.Add("start Squad and wait at the main menu");
-        if (!OverrideSeedAndJoin && !IsLiveNow) reasons.Add("server to go live");
+        if (OnlyJoinWhenLive && !IsLiveNow) reasons.Add("server to go live");
         return reasons.Count > 0 ? string.Join(" + ", reasons) : "ready";
     }
 

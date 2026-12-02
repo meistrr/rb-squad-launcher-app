@@ -1,0 +1,4 @@
+# Keep the Linux package scripts LF so they run on Linux regardless of the OS they're built on.
+*.sh text eol=lf
+*.desktop.in text eol=lf
+packaging/linux/README.txt text eol=lf

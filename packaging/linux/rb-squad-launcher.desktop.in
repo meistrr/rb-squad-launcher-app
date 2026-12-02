@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RB Squad Launcher
+Comment=One-click and scheduled joining of the RB | Royal Battalion [ENG] Squad server
+Exec=@EXEC@
+Icon=rb-squad-launcher
+Terminal=false
+Categories=Game;
+StartupWMClass=RbSquadLauncher

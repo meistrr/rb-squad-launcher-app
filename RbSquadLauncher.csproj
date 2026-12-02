@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets/rb-lion.ico</ApplicationIcon>
     <AssemblyName>RbSquadLauncher</AssemblyName>
     <Product>RB Squad Launcher</Product>
-    <Version>1.0.0</Version>
+    <Version>1.2.0</Version>
     <Company>Royal Battalion community tool</Company>
   </PropertyGroup>
 
@@ -27,6 +27,7 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <!-- Avalonia 11.3.6 pulls Tmds.DBus.Protocol 0.21.2 (Linux); 0.21.3 is the
          API-compatible security patch for GHSA-xrw6-gwf8-vvr9. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />

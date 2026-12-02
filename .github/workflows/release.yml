@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without leading v (e.g. 1.2.0). Dispatch runs build only, no release."
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  VPK_VERSION: '1.2.161'   # must match the Velopack NuGet version in the csproj
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ]; then V="${GITHUB_REF_NAME#v}"; fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+      - name: Publish (self-contained)
+        run: dotnet publish -c Release -r win-x64 --self-contained true -o publish/win
+      - name: Install Velopack
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+      - name: Build Windows installer
+        shell: bash
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          vpk pack --packId RbSquadLauncher --packVersion "${{ steps.ver.outputs.v }}" --runtime win-x64 \
+            --packDir publish/win --mainExe RbSquadLauncher.exe --packTitle "RB Squad Launcher" \
+            --packAuthors "Royal Battalion community" --icon Assets/rb-lion.ico --outputDir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/RbSquadLauncher-win-Setup.exe
+            dist/RbSquadLauncher-win-Portable.zip
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Resolve version
+        id: ver
+        run: |
+          V="${{ github.event.inputs.version }}"
+          if [ -z "$V" ]; then V="${GITHUB_REF_NAME#v}"; fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+      - name: Publish single-file (for .tar.gz and .deb)
+        run: dotnet publish -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/linux
+      - name: Build .tar.gz
+        run: bash packaging/linux/build-tarball.sh "${{ steps.ver.outputs.v }}" publish/linux dist
+      - name: Build .deb
+        run: bash packaging/linux/build-deb.sh "${{ steps.ver.outputs.v }}" publish/linux dist
+      - name: Publish folder (for AppImage)
+        run: dotnet publish -c Release -r linux-x64 --self-contained true -o publish/linux-folder
+      - name: Install Velopack
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+      - name: Build AppImage (best-effort)
+        continue-on-error: true
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          vpk pack --packId RbSquadLauncher --packVersion "${{ steps.ver.outputs.v }}" --runtime linux-x64 \
+            --packDir publish/linux-folder --mainExe RbSquadLauncher --packTitle "RB Squad Launcher" \
+            --packAuthors "Royal Battalion community" --icon Assets/rb-lion-256.png --outputDir dist-appimage
+          cp dist-appimage/*.AppImage dist/ 2>/dev/null || echo "No AppImage produced"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: List artifacts
+        run: find artifacts -type f -printf '%s  %p\n'
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

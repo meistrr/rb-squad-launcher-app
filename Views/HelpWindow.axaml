@@ -38,7 +38,7 @@
 
             <TextBlock Text="Seeding vs live" Classes="section" FontSize="13" Margin="0,8,0,0" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="The status shows SEEDING (a Seed map), LOW POP (below the live threshold) or LIVE. By default a scheduled auto-join fires at the scheduled time even while seeding, so you help seed. Tick 'Only auto-join when the server is live' to override that and wait until it's live instead. Set the live threshold in Bridge settings. (This gate applies to scheduled joins only; the Join button always joins now.)" />
+                       Text="The status shows SEEDING (a Seed map), LOW POP (below the live threshold) or LIVE. The tool is for seeding, so by default 'Do not join if the server is live' is ticked: a scheduled auto-join fires only while the server isn't live, and is skipped once it's live (seeding done — no need to fire). Untick it to have the scheduled join fire regardless. Set the live threshold in Bridge settings. (This applies to scheduled joins only; the Join button always joins now.)" />
 
             <TextBlock Text="Start on boot" Classes="section" FontSize="13" Margin="0,8,0,0" />
             <TextBlock Classes="muted" TextWrapping="Wrap"

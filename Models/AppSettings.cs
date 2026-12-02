@@ -28,11 +28,11 @@ public sealed class AppSettings
     public int LiveThreshold { get; set; } = 50;
 
     /// <summary>
-    /// Default (false): a scheduled auto-join fires at the scheduled time even while the
-    /// server is seeding — the point is to help seed. When true, it overrides that and waits
-    /// until the server is live before joining (skips seeding).
+    /// Default (true): a scheduled auto-join is skipped when the server is already live —
+    /// the tool is for seeding, so once it's live the scheduled join isn't needed. When
+    /// false, the scheduled join fires regardless of live/seeding. (Manual Join always joins.)
     /// </summary>
-    public bool OnlyJoinWhenLive { get; set; }
+    public bool SkipJoinWhenLive { get; set; } = true;
 
     /// <summary>Launch the app automatically when the user logs in.</summary>
     public bool StartOnBoot { get; set; }
@@ -66,7 +66,7 @@ public sealed class AppSettings
         Days = (bool[])Days.Clone(),
         Armed = Armed,
         LiveThreshold = LiveThreshold,
-        OnlyJoinWhenLive = OnlyJoinWhenLive,
+        SkipJoinWhenLive = SkipJoinWhenLive,
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
         AutoStartSquad = AutoStartSquad,

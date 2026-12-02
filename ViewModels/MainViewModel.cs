@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,7 +52,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial string ApiKey { get; set; } = "";
     [ObservableProperty] public partial TimeSpan JoinTime { get; set; } = new(17, 0, 0);
     [ObservableProperty] public partial int LiveThreshold { get; set; } = 50;
-    [ObservableProperty] public partial bool OnlyJoinWhenLive { get; set; }
+    [ObservableProperty] public partial bool SkipJoinWhenLive { get; set; } = true;
     [ObservableProperty] public partial bool StartOnBoot { get; set; }
     [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
     [ObservableProperty] public partial bool AutoStartSquad { get; set; } = true;
@@ -103,7 +102,7 @@ public partial class MainViewModel : ViewModelBase
         BridgeUrl = s.BridgeUrl;
         ApiKey = s.ApiKey;
         LiveThreshold = s.LiveThreshold;
-        OnlyJoinWhenLive = s.OnlyJoinWhenLive;
+        SkipJoinWhenLive = s.SkipJoinWhenLive;
         CloseToTray = s.CloseToTray;
         AutoStartSquad = s.AutoStartSquad;
         AutoRebootOnFailedJoin = s.AutoRebootOnFailedJoin;
@@ -143,7 +142,7 @@ public partial class MainViewModel : ViewModelBase
                 ApplyStartOnBoot();
                 Persist();
                 break;
-            case nameof(OnlyJoinWhenLive):
+            case nameof(SkipJoinWhenLive):
             case nameof(CloseToTray):
             case nameof(AutoStartSquad):
             case nameof(AutoRebootOnFailedJoin):
@@ -167,7 +166,7 @@ public partial class MainViewModel : ViewModelBase
         Days = new[] { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday },
         Armed = Armed,
         LiveThreshold = LiveThreshold,
-        OnlyJoinWhenLive = OnlyJoinWhenLive,
+        SkipJoinWhenLive = SkipJoinWhenLive,
         StartOnBoot = StartOnBoot,
         CloseToTray = CloseToTray,
         AutoStartSquad = AutoStartSquad,
@@ -463,22 +462,19 @@ public partial class MainViewModel : ViewModelBase
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
 
-        // After a scheduled trigger whose conditions weren't met yet, keep checking and
-        // join once they are (Squad running, and server live if the user requires it).
+        // Waiting only ever means "Squad isn't ready yet" — keep checking and fire once it is.
         if (_pendingJoin)
         {
             if (now - _pendingSince > MaxPendingWait)
             {
                 _pendingJoin = false;
                 _lastFiredDate = today; // don't retry again today
-                SetActivity($"Gave up waiting to auto-join (needed: {PendingReason()}).", BadBrush);
+                SetActivity("Gave up waiting for Squad to be ready.", BadBrush);
             }
-            else if (ConditionsMet())
+            else if (SquadReady())
             {
                 _pendingJoin = false;
-                _lastFiredDate = today;
-                SetActivity("Conditions met — auto-joining now.", GoodBrush);
-                _ = DoJoinAsync(manual: false);
+                FireScheduledJoin(today);
             }
             return;
         }
@@ -490,39 +486,41 @@ public partial class MainViewModel : ViewModelBase
         if (now < scheduled) return;                       // not time yet
         if (now - scheduled > CatchUpWindow) return;       // missed the window
 
-        if (ConditionsMet())
+        if (SquadReady())
         {
-            _lastFiredDate = today;
-            _ = DoJoinAsync(manual: false);
+            FireScheduledJoin(today);
         }
         else
         {
             _pendingJoin = true;
             _pendingSince = now;
-            SetActivity($"Scheduled time reached — waiting: {PendingReason()}.", GoldBrush);
+            SetActivity("Scheduled time reached — waiting for Squad (start it and wait at the main menu).", GoldBrush);
         }
     }
 
     /// <summary>
-    /// Whether an auto-join may fire now. If Squad isn't running but auto-start is on, the
-    /// join sequence itself will launch Squad and wait, so that counts as "can fire".
+    /// Fire (or skip) the scheduled auto-join, marking the day handled either way. The
+    /// scheduled join exists to help seed, so it is skipped when the server is already live.
     /// </summary>
-    private bool ConditionsMet()
+    private void FireScheduledJoin(DateOnly today)
     {
-        var squadOk = SquadRunning || AutoStartSquad;
-        // Default: join even while seeding. Only gate on "live" when the override is set.
-        var liveOk = !OnlyJoinWhenLive || IsLiveNow;
-        return squadOk && liveOk;
+        _lastFiredDate = today;
+
+        if (SkipJoinWhenLive && IsLiveNow)
+        {
+            SetActivity($"{ServerName} is already live — skipping the scheduled seed join.", GoldBrush);
+            return;
+        }
+
+        SetActivity("Scheduled time — auto-joining now.", GoodBrush);
+        _ = DoJoinAsync(manual: false);
     }
 
-    /// <summary>Human-readable description of what an auto-join is still waiting on.</summary>
-    private string PendingReason()
-    {
-        var reasons = new List<string>();
-        if (!SquadRunning && !AutoStartSquad) reasons.Add("start Squad and wait at the main menu");
-        if (OnlyJoinWhenLive && !IsLiveNow) reasons.Add("server to go live");
-        return reasons.Count > 0 ? string.Join(" + ", reasons) : "ready";
-    }
+    /// <summary>
+    /// Whether Squad can be joined now. If it isn't running but auto-start is on, the join
+    /// sequence itself launches it and waits, so that counts as ready.
+    /// </summary>
+    private bool SquadReady() => SquadRunning || AutoStartSquad;
 
     private bool IsScheduledDay(DayOfWeek d) => d switch
     {

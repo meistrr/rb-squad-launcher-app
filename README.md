@@ -20,9 +20,10 @@ EOS/Steam internals — that all lives in the bridge.
   arming for the same time (e.g. 17:00) joins together to seed.
 - **Live / seeding indicator** — polls the bridge's `/server` info and shows
   **SEEDING** (a `Seed` map), **LOW POP** (below the live threshold) or **LIVE**.
-  By default a scheduled auto-join fires at the scheduled time even while seeding, so you
-  help seed; tick *Only auto-join when the server is live* to override that and wait for a
-  full match instead. (Applies to scheduled joins only — the Join button always joins now.)
+  The tool is for seeding, so *Do not join if the server is live* is ticked by default: a
+  scheduled auto-join fires only while the server isn't live and is skipped once it's live
+  (seeding done). Untick it to fire the scheduled join regardless. (Applies to scheduled
+  joins only — the Join button always joins now.)
 - **Starts Squad for you** — opening the join link cold-launches Squad, and the game joins
   the party before it finishes loading and never reaches the server. So if Squad isn't
   already running, Join (and a scheduled auto-join) first launches it via Steam

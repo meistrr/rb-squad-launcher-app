@@ -7,7 +7,9 @@
         x:Class="RbSquadLauncher.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/rb-lion.ico"
-        Width="470" Height="820" MinWidth="420" MinHeight="620"
+        Width="470" Height="820"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
         Background="{StaticResource RbBackgroundBrush}"
         Title="RB Squad Launcher">
 
@@ -124,12 +126,12 @@
                                         SelectedTime="{Binding JoinTime}" />
                         </Grid>
 
-                        <CheckBox IsChecked="{Binding OnlyJoinWhenLive}"
+                        <CheckBox IsChecked="{Binding SkipJoinWhenLive}"
                                   Foreground="{StaticResource RbForegroundBrush}">
                             <TextBlock TextWrapping="Wrap">
-                                <Run Text="Only auto-join when the server is live" />
+                                <Run Text="Do not join if the server is live" />
                                 <LineBreak />
-                                <Run Text="(off = join at the scheduled time even while seeding — helps seed)"
+                                <Run Text="(the tool is for seeding — if it's already live, the scheduled join is skipped)"
                                      Foreground="#9a9a98" FontSize="11" />
                             </TextBlock>
                         </CheckBox>
